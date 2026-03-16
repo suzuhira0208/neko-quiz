@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>猫検定 初級 クイズアプリ</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#FFF8F0;--card:#FFFFFF;--accent:#FF8C42;--accent-light:#FFF0E5;
+  --correct:#4CAF50;--correct-bg:#E8F5E9;--wrong:#F44336;--wrong-bg:#FFEBEE;
+  --text:#333;--text-light:#777;--border:#E0D6CC;--shadow:0 2px 8px rgba(0,0,0,.08);
+}
+html{font-size:16px;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;line-height:1.6}
+button{font-family:inherit;cursor:pointer;border:none;background:none;font-size:1rem}
+.container{max-width:640px;margin:0 auto;padding:16px}
+
+/* ── Top Screen ── */
+.screen{display:none}.screen.active{display:block}
+.top-header{text-align:center;padding:32px 0 24px}
+.top-header .cat-icon{font-size:3rem;margin-bottom:8px}
+.top-header h1{font-size:1.4rem;font-weight:700;color:var(--accent)}
+.top-header p{font-size:.85rem;color:var(--text-light);margin-top:4px}
+.menu-list{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.menu-btn{display:flex;align-items:center;gap:12px;width:100%;padding:16px 20px;background:var(--card);border:1.5px solid var(--border);border-radius:12px;font-size:1rem;font-weight:600;text-align:left;transition:all .15s}
+.menu-btn:hover{border-color:var(--accent);background:var(--accent-light)}
+.menu-btn .icon{font-size:1.3rem;flex-shrink:0}
+.menu-btn .label{flex:1}
+.menu-btn .sub{font-size:.75rem;font-weight:400;color:var(--text-light);display:block;margin-top:2px}
+.menu-btn:disabled{opacity:.45;cursor:not-allowed}
+.menu-btn:disabled:hover{border-color:var(--border);background:var(--card)}
+.last-score{text-align:center;margin-top:24px;font-size:.85rem;color:var(--text-light)}
+.last-score strong{color:var(--accent)}
+
+/* Category Select */
+.cat-grid{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.cat-btn{padding:14px 18px;background:var(--card);border:1.5px solid var(--border);border-radius:10px;font-size:.95rem;font-weight:500;text-align:left;transition:all .15s}
+.cat-btn:hover{border-color:var(--accent);background:var(--accent-light)}
+.cat-btn .count{font-size:.8rem;color:var(--text-light);margin-left:8px}
+.back-link{display:inline-flex;align-items:center;gap:4px;margin-bottom:16px;font-size:.9rem;color:var(--accent);font-weight:500}
+
+/* ── Quiz Screen ── */
+.progress-area{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.progress-bar-wrap{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.progress-bar{height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+.progress-text{font-size:.8rem;color:var(--text-light);white-space:nowrap;min-width:60px;text-align:right}
+.quiz-card{background:var(--card);border-radius:14px;padding:24px 20px;box-shadow:var(--shadow)}
+.quiz-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.quiz-num{font-size:.85rem;font-weight:700;color:var(--accent)}
+.quiz-cat{font-size:.75rem;color:var(--text-light);background:var(--accent-light);padding:3px 10px;border-radius:20px}
+.quiz-question{font-size:1.05rem;font-weight:600;line-height:1.7;margin-bottom:20px}
+.choices{display:flex;flex-direction:column;gap:10px}
+.choice-btn{display:flex;align-items:flex-start;gap:10px;width:100%;padding:14px 16px;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;font-size:.95rem;text-align:left;line-height:1.5;transition:all .15s}
+.choice-btn:hover:not(:disabled){border-color:var(--accent);background:var(--accent-light)}
+.choice-btn .num{font-weight:700;color:var(--accent);flex-shrink:0;min-width:20px}
+.choice-btn:disabled{cursor:default}
+.choice-btn.selected-correct{border-color:var(--correct);background:var(--correct-bg)}
+.choice-btn.selected-wrong{border-color:var(--wrong);background:var(--wrong-bg)}
+.choice-btn.show-correct{border-color:var(--correct);background:var(--correct-bg)}
+.choice-btn .result-icon{margin-left:auto;flex-shrink:0;font-weight:700}
+.explanation{margin-top:16px;padding:16px;background:#FFF9E6;border:1px solid #F0E6C0;border-radius:10px;font-size:.9rem;line-height:1.7}
+.explanation-label{font-weight:700;color:var(--accent);margin-bottom:4px}
+
+/* Nav */
+.quiz-nav{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:8px}
+.nav-btn{display:flex;align-items:center;gap:4px;padding:10px 20px;border-radius:10px;font-size:.9rem;font-weight:600;color:var(--accent);background:var(--card);border:1.5px solid var(--border);transition:all .15s}
+.nav-btn:hover:not(:disabled){border-color:var(--accent);background:var(--accent-light)}
+.nav-btn:disabled{opacity:.35;cursor:not-allowed}
+.nav-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.nav-btn.primary:hover:not(:disabled){background:#e67a35}
+.finish-btn{padding:10px 24px;border-radius:10px;font-size:.9rem;font-weight:600;background:var(--accent);color:#fff;border:none;transition:all .15s}
+.finish-btn:hover{background:#e67a35}
+
+/* ── Result Screen ── */
+.result-card{background:var(--card);border-radius:14px;padding:28px 20px;box-shadow:var(--shadow);text-align:center}
+.result-title{font-size:1.1rem;font-weight:700;color:var(--text-light);margin-bottom:8px}
+.result-score{font-size:3rem;font-weight:800;color:var(--accent)}
+.result-score span{font-size:1.2rem;font-weight:600;color:var(--text-light)}
+.result-rate{font-size:1rem;color:var(--text-light);margin-top:4px;margin-bottom:20px}
+.result-cats{text-align:left;margin-top:16px}
+.result-cat-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:.9rem}
+.result-cat-row:last-child{border:none}
+.result-cat-name{flex:1}
+.result-cat-bar-wrap{width:100px;height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:0 12px}
+.result-cat-bar{height:100%;border-radius:4px;transition:width .5s}
+.result-cat-score{min-width:50px;text-align:right;font-weight:600}
+.result-actions{display:flex;flex-direction:column;gap:10px;margin-top:24px}
+.result-btn{padding:14px;border-radius:10px;font-size:1rem;font-weight:600;text-align:center;transition:all .15s}
+.result-btn.primary{background:var(--accent);color:#fff}
+.result-btn.primary:hover{background:#e67a35}
+.result-btn.secondary{background:var(--card);color:var(--accent);border:1.5px solid var(--border)}
+.result-btn.secondary:hover{border-color:var(--accent);background:var(--accent-light)}
+.result-btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ── Keyboard Hint ── */
+.kb-hint{text-align:center;margin-top:12px;font-size:.75rem;color:var(--text-light)}
+@media(pointer:coarse){.kb-hint{display:none}}
+
+/* ── Responsive ── */
+@media(max-width:480px){
+  .container{padding:12px}
+  .quiz-card{padding:18px 16px}
+  .quiz-question{font-size:1rem}
+  .choice-btn{padding:12px 14px;font-size:.9rem}
+  .nav-btn{padding:10px 14px;font-size:.85rem}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== TOP ===== -->
+<div id="screen-top" class="screen active">
+<div class="container">
+  <div class="top-header">
+    <div class="cat-icon">🐱</div>
+    <h1>猫検定 初級 クイズ</h1>
+    <p>全100問からランダム出題</p>
+  </div>
+  <div class="menu-list">
+    <button class="menu-btn" onclick="startQuiz('all')">
+      <span class="icon">🎲</span>
+      <span class="label">全100問ランダム<span class="sub">全問シャッフルして出題</span></span>
+    </button>
+    <button class="menu-btn" onclick="showCategorySelect()">
+      <span class="icon">📂</span>
+      <span class="label">カテゴリ別に挑戦<span class="sub">5カテゴリから選んで出題</span></span>
+    </button>
+    <button class="menu-btn" id="btn-review" onclick="startQuiz('review')" disabled>
+      <span class="icon">🔄</span>
+      <span class="label">間違えた問題を復習<span class="sub" id="review-count">間違い記録なし</span></span>
+    </button>
+  </div>
+  <div class="last-score" id="last-score"></div>
+</div>
+</div>
+
+<!-- ===== CATEGORY SELECT ===== -->
+<div id="screen-category" class="screen">
+<div class="container">
+  <button class="back-link" onclick="showScreen('top')">← 戻る</button>
+  <h2 style="font-size:1.1rem;margin-bottom:4px">カテゴリを選択</h2>
+  <div class="cat-grid" id="cat-grid"></div>
+</div>
+</div>
+
+<!-- ===== QUIZ ===== -->
+<div id="screen-quiz" class="screen">
+<div class="container">
+  <div class="progress-area">
+    <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+    <div class="progress-text" id="progress-text"></div>
+  </div>
+  <div class="quiz-card">
+    <div class="quiz-meta">
+      <span class="quiz-num" id="quiz-num"></span>
+      <span class="quiz-cat" id="quiz-cat"></span>
+    </div>
+    <div class="quiz-question" id="quiz-question"></div>
+    <div class="choices" id="choices"></div>
+    <div class="explanation" id="explanation" style="display:none">
+      <div class="explanation-label">💡 解説</div>
+      <div id="explanation-text"></div>
+    </div>
+  </div>
+  <div class="quiz-nav">
+    <button class="nav-btn" id="btn-prev" onclick="navigate(-1)">← 前へ</button>
+    <button class="finish-btn" id="btn-finish" onclick="finishQuiz()" style="display:none">結果を見る</button>
+    <button class="nav-btn primary" id="btn-next" onclick="navigate(1)">次へ →</button>
+  </div>
+  <div class="kb-hint">キーボード: 1〜4で選択 / ←→で移動</div>
+</div>
+</div>
+
+<!-- ===== RESULT ===== -->
+<div id="screen-result" class="screen">
+<div class="container">
+  <div class="result-card">
+    <div class="result-title">📊 結果発表</div>
+    <div class="result-score" id="result-score"></div>
+    <div class="result-rate" id="result-rate"></div>
+    <div class="result-cats" id="result-cats"></div>
+  </div>
+  <div class="result-actions">
+    <button class="result-btn primary" onclick="startQuiz('all')">もう一度挑戦（全問ランダム）</button>
+    <button class="result-btn secondary" id="btn-result-review" onclick="startQuiz('review')" disabled>間違えた問題を復習</button>
+    <button class="result-btn secondary" onclick="showScreen('top')">トップに戻る</button>
+  </div>
+</div>
+</div>
+
+<script>
+// ── Data ──
+const DB = [
+{"id":1,"question":"猫の目が暗闇の中でも光るのは網膜の裏側に何という反射板があるからか？","choices":["タペタム","レフタム","サニタム","ミラータム"],"answer":1,"explanation":"猫の目が光る秘密は、眼球の構造にあります。夜行性である猫は、暗闇の中でも物体を確認できるよう、網膜の外側に「タペタム」と呼ばれる反射板の役割を持った層があります。","category":"猫の生態・身体"},
+{"id":2,"question":"猫の目の説明で正しいのはどれか？","choices":["血の色の赤は識別できる","近視気味","動体視力が劣っている","人間よりも視野が狭い"],"answer":2,"explanation":"猫の目は近視気味で視力は人間の10分の１程、視力0.3程度の近視で、7.5cmより遠いところにあるものはハッキリとは見えません。","category":"猫の生態・身体"},
+{"id":3,"question":"ネコが恐怖を感じた時のヒゲの状態で正しいのはどれか？","choices":["大きく広げる","ヒゲの先をふるわせる","ヒゲが抜ける","頬にぴったりつける"],"answer":4,"explanation":"猫は恐怖や緊張を感じると口元に力が入り、ヒゲが張って頬を沿うように反ります。","category":"猫の生態・身体"},
+{"id":4,"question":"猫の爪について間違っているのはどれか？","choices":["普段爪はしまっておける構造である","爪には血が通っている","爪には神経が通っていない","爪は内側から新しい爪が生えてくる"],"answer":3,"explanation":"猫の爪には神経が通っていますので、爪を切るときに浅めに切らなければなりません。","category":"猫の生態・身体"},
+{"id":5,"question":"猫の肉球の説明で間違っているのはどれか？","choices":["音を消して歩く役割","滑り止めの役割","肉球の色はピンク色のみ","着地時の衝撃を和らげる役割"],"answer":3,"explanation":"猫の肉球には、乳白、ピンク、あずき、黒、まだらと色々種類があります。","category":"猫の生態・身体"},
+{"id":6,"question":"成猫の平熱は何度か？","choices":["33.5度〜34.9度","35.5度〜36.9度","37.5度〜38.9度","40.5度〜41.9度"],"answer":3,"explanation":"猫の平熱は37.5度〜38.9度と人の平熱に比べて高温です。猫の平熱の37.5度は、人であれば発熱しています。","category":"猫の生態・身体"},
+{"id":7,"question":"生後2週間までの子猫の説明で間違っているのはどれか？","choices":["約2〜3時間おきに授乳が必要","体温調節ができないため保温環境が必要","体重は生後2週間で300g程度が目安","生後まもなくトイレを覚える"],"answer":4,"explanation":"一般的にトイレを覚えるのに適した時期は生後一ヶ月と言われています。","category":"猫の生態・身体"},
+{"id":8,"question":"人間と比べて猫は高音、低音どちらの音を聴き取る能力が優れているか？","choices":["高い音","低い音","どちらも猫の方が優れている","どちらも人間の方が優れている"],"answer":1,"explanation":"猫の可聴域は、25Hz〜7万8千Hzと高音域を聴き取ることができます。低音域を聴き取る能力は人間が得意です。","category":"猫の生態・身体"},
+{"id":9,"question":"猫の舌にあるザラザラとした突起の役割はどれか？","choices":["味覚を感じる","食べ物をすくい上げる","水を飲むのに適している","歯の汚れをとる"],"answer":1,"explanation":"猫の舌にあるザラザラとした突起は糸状乳頭と呼び、食べ物をすくい上げる他、体温調節、肉を骨からそぎ落とすときのスプーンの役割があります。","category":"猫の生態・身体"},
+{"id":10,"question":"目の機能中で、猫より人間の方が優れているのはどれか？","choices":["視野範囲","動体視力","色覚能力","暗視能力"],"answer":3,"explanation":"猫の目は錐状体という視細胞が少なく、色の識別能力は人間よりはるかに劣ります。そのため猫は赤色を識別できず、暗い黄色と識別していると考えられています。","category":"猫の生態・身体"},
+{"id":11,"question":"一般的な猫が乳歯から永久歯に生え変わる時期はいつ頃か？","choices":["生後３か月頃","生後６か月頃","生後９か月頃","生後１年頃"],"answer":1,"explanation":"猫の乳歯は生後3カ月から生え変わってきます。","category":"猫の生態・身体"},
+{"id":12,"question":"猫の臭腺のある部位で間違っているのはどれか？","choices":["額の両側","おへそ","肉球","しっぽの付け根"],"answer":2,"explanation":"おへそには臭腺はありません。","category":"猫の生態・身体"},
+{"id":13,"question":"鼻の下の頬ヒゲが生えたふくらみの部分「ウィスカーパッド」は俗に何と呼ばれているか？","choices":["ヒゲ袋","栗袋","鼻下袋","口横袋"],"answer":1,"explanation":"ウィスカーとは日本語で「ほおひげ」という意味で、和訳すると「ほおひげの生えている部分」ということになります。","category":"猫の生態・身体"},
+{"id":14,"question":"猫の味覚の説明で正しいのはどれか？","choices":["甘みを感じやすい","苦さや酸っぱさに敏感","味覚はなくにおいで味を判断している","塩辛さに敏感"],"answer":2,"explanation":"猫の味覚は、塩っぽい、酸っぱい、苦いの３つがあります。甘さは感じません。特に苦さや酸っぱさに敏感です。","category":"猫の生態・身体"},
+{"id":15,"question":"猫は体長の約何倍跳べるか？","choices":["体長の約2倍","体長の約5倍","体長の約10倍","体長の約20倍"],"answer":2,"explanation":"猫のジャンプ力は、猫の体高の約5倍の高さを飛べるほどであると言われています。猫の平均の体高が25〜30cmほどなので、1.25〜1.5mほどにもなります。","category":"猫の生態・身体"},
+{"id":16,"question":"猫の前足にしかない肉球の名称で正しいのはどれか？","choices":["指球","手根球","掌球","足底球"],"answer":2,"explanation":"手根球は前足のみに存在する肉球で、地面と接することがない位置にあり、豆状骨を守っているのではないかと考えられています。","category":"猫の生態・身体"},
+{"id":17,"question":"猫が生まれ持ったバランス感覚の能力を何というか？","choices":["空中体位反射","空中回転反射","空中方位反射","空中立位反射"],"answer":4,"explanation":"猫は生まれつき三半規管が発達しており、空中で瞬時に上下を把握して態勢を整えることができます。この能力を空中立位反射と呼びます。","category":"猫の生態・身体"},
+{"id":18,"question":"猫の耳の先に生えている房毛の説明で正しいのはどれか？","choices":["長さ５ミリから２センチほどの太めの毛","強風や雨が耳の中に侵入しないように防ぐ役割","２万ヘルツを超えるような超音波を捉える","成猫になってから生える"],"answer":3,"explanation":"耳の先には長さ1〜5ミリ程度の「房毛（リンクスティップ）」が生えており、２万ヘルツを超える超音波を捉えるのに役立っています。","category":"猫の生態・身体"},
+{"id":19,"question":"猫の水の飲み方の説明で間違っているのはどれか？","choices":["口を大きく開けて吸い込むように飲む","口をすぼめてすするように飲む","高速で舌を動かして飲む","水に手をつけてその手をなめる"],"answer":3,"explanation":"猫は舌先を水に触れては高速で引き上げる動作を繰り返します。1回の動作で飲める量は0.1〜2mlと非常に少なく、1秒間に3〜4回繰り返されます。","category":"猫の生態・身体"},
+{"id":20,"question":"猫の爪とぎの説明で間違っているのはどれか？","choices":["リラックス効果がある","古くなった爪をはがす","お気に入りの場所ですることが多い","前足、後ろ足どちらもする"],"answer":4,"explanation":"猫の爪がよく伸びるのは前足の爪なので、後ろ足の爪はとぐことはありません。","category":"猫の生態・身体"},
+{"id":21,"question":"猫が一般的に男性より女性を好む傾向が強いといわれる理由はどれか？","choices":["女性の方が高い音の声で話すから","女性の方が香水などで良いにおいがするから","女性の方がすり寄るとすぐにおやつをくれるから","女性の方が猫じゃらしの動かし方が自然だから"],"answer":1,"explanation":"猫は高音域を聴き取る能力が高いので、声の低い男性よりも声の高い女性の声をよく聴き取ることができます。そのため男性より女性に懐きやすいのです。","category":"猫の行動・習性"},
+{"id":22,"question":"猫が口を半開きにしてポカーンとした表情に見えるフレーメン反応は、口の中の何という器官を使っているのか？","choices":["ヤヌス器官","ヤコブ器官","ブロンソン器官","ヤコブソン器官"],"answer":4,"explanation":"フレーメン反応はフェロモンを確認しているためと言われます。前歯の裏側付近にあるフェロモンを感じ取る器官をヤコブソン器官と言います。","category":"猫の行動・習性"},
+{"id":23,"question":"年老いた猫がなりやすい爪の状態はどれか？","choices":["より透明になる","巻き爪になって肉球に刺さってしまうこともある","伸びにくくなる","抜けやすくなる"],"answer":2,"explanation":"老猫の爪は、古い爪が剥がれないまま残ってしまうため太くなりやすいです。また、伸びると巻き爪になりやすく、肉球に刺さる危険も出てきます。","category":"猫の生態・身体"},
+{"id":24,"question":"猫のしっぽの説明で間違っているのはどれか？","choices":["身体のバランスを保つために使われる","感情表現をするために使われる","マーキングをするために使われる","しっぽが長い方が生殖能力が強い"],"answer":4,"explanation":"しっぽが長い方が生殖能力が強いということではありません。","category":"猫の生態・身体"},
+{"id":25,"question":"生まれて7日くらいで子猫の目が開くが、その時の目の色は何色か？","choices":["オレンジ","ブルー","グリーン","ヘーゼル"],"answer":2,"explanation":"生まれたばかりの子猫は虹彩の表面にしか色素沈着がないためブルーに見えます。子猫の目の色は「キトンブルー」と呼ばれます。","category":"猫の生態・身体"},
+{"id":26,"question":"通常、外で暮らすオス猫の行動範囲はメス猫の何倍以上といわれているか？","choices":["オス猫もメス猫も行動範囲は同じ","3倍以上","8倍以上","12倍以上"],"answer":2,"explanation":"オス猫の行動範囲はメス猫の3.5〜5倍と言われています。","category":"猫の行動・習性"},
+{"id":27,"question":"猫の肋骨は左右何本ずつか？","choices":["11本ずつ","12本ずつ","13本ずつ","14本ずつ"],"answer":3,"explanation":"猫の肋骨は人より1本多い、左右13本ずつあります。","category":"猫の生態・身体"},
+{"id":28,"question":"猫の走りの特徴で正しいのはどれか？","choices":["最大時速は約50キロ","短距離走が得意","最大時速の維持は約30秒","スピードは徐々に速くなる"],"answer":1,"explanation":"猫のトップスピードは時速50キロほどです。ただし長距離走は得意ではなく、最高速は10秒くらいしか維持できません。","category":"猫の生態・身体"},
+{"id":29,"question":"生まれたばかりの子猫が母猫のおっぱいを探り当てるために主に使うのはどの感覚か？","choices":["音による聴覚","鼻による嗅覚","脳による磁気感覚","目による視覚"],"answer":2,"explanation":"子猫は母猫のにおいを頼りに鳴き声をあげながらおっぱいを探り当てます。","category":"猫の行動・習性"},
+{"id":30,"question":"メス猫は交尾が可能になるとお尻を持ち上げた体勢になるが、これを何という？","choices":["ヒップアップ","ヒップダンス","マウンティング","ロードシス"],"answer":4,"explanation":"メス猫が発情期になると、オス猫を受け入れるため、ロードシスと呼ばれる腹を床につけてお尻を高く持ち上げる姿勢を取ります。","category":"猫の行動・習性"},
+{"id":31,"question":"猫が一日に深く眠るのは何時間くらいか？","choices":["約4時間","約7時間","約10時間","約15時間"],"answer":1,"explanation":"猫の睡眠時間の平均は14〜20時間ですが、大半はレム睡眠（浅い眠り）です。ノンレム睡眠（深い眠り）は約4時間です。","category":"猫の行動・習性"},
+{"id":32,"question":"猫が触られていやがることが多いといわれている場所はどこか？","choices":["あご下","首の後ろ","お腹","腰"],"answer":3,"explanation":"猫にもよりますが、肉球やお腹、前足後足、しっぽなどは触れられるのを嫌がる傾向があります。","category":"猫の行動・習性"},
+{"id":33,"question":"猫のケンカについて間違っているのはどれか？","choices":["弱い猫は仰向けになってお腹をさらす","「シャー」や「フーッ」と威嚇する","猫パンチをお見舞いする","弱気になった猫はケンカせずに退散する"],"answer":1,"explanation":"猫が仰向けになってお腹をさらす行動は、安心している気持ちを表します。犬の場合は降参を表しますが猫は異なります。","category":"猫の行動・習性"},
+{"id":34,"question":"猫がカッカッカッと鳴く時があるが、それはどんな状態の時か？","choices":["空腹状態の時","猫同士の縄張り争いで緊張している状態の時","発情期のオスがメスを呼ぶ状態の時","鳥や虫などを見つけ、襲い掛かれない状態の時"],"answer":4,"explanation":"獲物を眺めてカッカッカッと鳴く行動はクラッキング（チャタリング）と言います。獲物が獲れずイライラしているためと言われます。","category":"猫の行動・習性"},
+{"id":35,"question":"猫の3種混合ワクチンに含まれていないものはどれか？","choices":["猫ウィルス性鼻気管炎","猫エイズウィルス","猫カリシウィルス感染症","猫汎白血球減少症"],"answer":2,"explanation":"猫の3種混合ワクチンは猫ウイルス性鼻気管炎、猫カリシウイルス、猫汎白血球減少症を予防するためのワクチンです。","category":"猫の暮らし・ケア"},
+{"id":36,"question":"シニア猫のケアの仕方で間違っているのはどれか？","choices":["ブラッシングや爪切りなどの回数を増やす","フードを野菜中心の手作り食に切り替える","過度な刺激やストレスを与えないようにする","高い所へ登るための踏み台を増やす"],"answer":2,"explanation":"シニア猫の食べ物はシニア猫用の総合栄養食を与えてください。猫は肉食ですので、野菜を与えるのは不適切です。","category":"猫の暮らし・ケア"},
+{"id":37,"question":"猫のくつろぎ場所として間違っているのはどれか？","choices":["高い位置","窓際","狭い空間","すっきりとした何もない空間"],"answer":4,"explanation":"猫がくつろぎ場所として選ぶのは、室内の中の高い場所や狭くて暗い空間などです。これは安全で敵に襲われにくい場所を本能的に好む野生の名残です。","category":"猫の行動・習性"},
+{"id":38,"question":"猫の理想的なトイレについての説明で間違っているのはどれか？","choices":["トイレの大きさは体長の1.5倍以上の大きさが理想","トイレの数は頭数プラス1個が理想的","猫砂は自然に近い素材で粒が細かい物を好む","窓のない真っ暗闇になる空間"],"answer":4,"explanation":"窓のない真っ暗な空間だとニオイがこもることやカビが生えやすいので不衛生です。また排泄中の様子もチェックできないので良くありません。","category":"猫の暮らし・ケア"},
+{"id":39,"question":"口は動いているのに、聞こえない鳴き声を発している時の感情で正しいのはどれか？","choices":["甘え","驚き","恐怖","警戒"],"answer":1,"explanation":"とても細くてかすれるような高い声で鳴いたり、人に聞こえないほどの超音波を発している時は、子猫時代のように母猫に甘えたい気持ちを表現しています。","category":"猫の行動・習性"},
+{"id":40,"question":"猫が噛みついてきた時の対処法で正しいのはどれか？","choices":["遊びや構うのをやめる","鼻をつまむ","首の後ろを優しくつかんで離れさせる","噛みつき返す"],"answer":1,"explanation":"猫が噛みついてきた時に体罰をすると飼い主に対して恐怖心や警戒心を生んでしまいます。大きな反応はせずに遊びや構うのをやめ、噛みついても何も起こらないことを学習させましょう。","category":"猫の行動・習性"},
+{"id":41,"question":"猫の住環境作りの説明で間違っているのはどれか？","choices":["爪とぎ器は、素材や向きなどを変えて複数設置","窓は格子戸やネットの取り付け、網戸ロックなど脱走防止対策が必要","夏の閉め切った部屋で留守番時に熱中症にならないよう、エアコンで室温を20度以下に設定","狭くて暗い隠れ場所を用意"],"answer":3,"explanation":"短毛か長毛で少し差はありますが、猫が夏の間、快適に過ごせる気温は25〜28度といわれています。","category":"猫の暮らし・ケア"},
+{"id":42,"question":"猫の抱っこの仕方で間違っているのはどれか？","choices":["首の後ろを優しくつかんで持ち上げる","両手を使って、猫の脇の下や下半身を後ろ足ごと支える","抱く人の体に密着させて安定感を保つ","嫌がる場合はすぐに解放する"],"answer":1,"explanation":"猫は身体の自由が奪われ不安定な状態を嫌いますので、抱く時は安定させて安心させなければなりません。","category":"猫の暮らし・ケア"},
+{"id":43,"question":"猫同士の鼻キス（あいさつ）の説明で正しいのはどれか？","choices":["相手を威圧している","鼻の感触で敵か味方かを判断している","睡眠前のあいさつ","においを確認して気を許せる相手かを判断している"],"answer":4,"explanation":"鼻キスは、お互いの鼻のニオイを嗅ぐという行動を示すことで、相手に対して敵対心がないということを表現しています。","category":"猫の行動・習性"},
+{"id":44,"question":"飼い主が新聞を床に広げていると乗ってくる理由で正しいのはどれか？","choices":["新聞のインクのにおいが好きだから","身体の調子が悪いのを飼い主に知らせるため","縄張りの確認","自分にかまってほしいという気を引くため"],"answer":4,"explanation":"飼い主が新聞などに集中しているとき、猫が乗ってくるのは自分にかまってほしいという気を引く行動です。","category":"猫の行動・習性"},
+{"id":45,"question":"猫の基本食として推奨されるフードはどれか？","choices":["一般食","総合栄養食","療養食","ねこまんま"],"answer":2,"explanation":"総合栄養食とは、そのフードとお水だけで健康を維持できる栄養バランスが整ったペットフードです。","category":"猫の暮らし・ケア"},
+{"id":46,"question":"猫の耳そうじに適さない道具はどれか？","choices":["ガーゼ","コットン","ペット用のウェットティッシュ","綿棒"],"answer":4,"explanation":"猫の耳そうじは、ペット用のウェットティッシュとイヤークリーナーを使います。綿棒は耳の奥に刺さる危険性があるので使用しないようにしましょう。","category":"猫の暮らし・ケア"},
+{"id":47,"question":"飼い主が出かけている時の一般的な猫についての説明で、間違っているのはどれか？","choices":["一般的に一匹で留守番することをあまり苦にしない","多頭飼いなら猫同士一緒に昼寝したり、じゃれあったりしている","のんびり自由にくつろいでいる","一般的には猫は一匹での留守番に向いてない"],"answer":4,"explanation":"猫は単独行動をし、1日の半分以上を寝て過ごすため、1〜2日程度の留守番しても問題ありません。","category":"猫の行動・習性"},
+{"id":48,"question":"猫のスプレー行為について正しいのはどれか？","choices":["去勢前のオス猫だけに見られる行動","しかってしつけれれば、ある程度直ることが多い","去勢手術をすれば必ず直る","強烈なにおいがする"],"answer":4,"explanation":"猫のスプレーとは濃いおしっこをかけるマーキングで、その臭いは強烈です。去勢手術で大体は防げますが中には変わらない猫もいます。","category":"猫の行動・習性"},
+{"id":49,"question":"猫にとって特に食べさせてはいけない危険な食べ物はどれか？","choices":["ジャガイモ","ダイコン","玉ネギ","ニンジン"],"answer":3,"explanation":"ネギ類には有機チオ硫酸化合物という成分が含まれており、猫には消化する酵素がないため中毒症状になります。溶血を引き起こし貧血や急性腎臓障害を引き起こす可能性があります。","category":"猫の暮らし・ケア"},
+{"id":50,"question":"猫じゃらしの使い方で、猫にとって好ましいものはどれか？","choices":["絶対にキャッチさせない","高い位置のみで動かす","危険なのでやらない","不規則に動かす"],"answer":4,"explanation":"猫じゃらしはワンパターンだと猫は飽きてしまうので不規則に動かして楽しませましょう。また高くしすぎてキャッチできないのもストレスになりますので、必ずキャッチさせて満足感を与えましょう。","category":"猫の暮らし・ケア"},
+{"id":51,"question":"猫の縄張り意識の説明として間違っているのはどれか？","choices":["室内で暮らす猫には縄張り意識はない","何度も身体をこすりつけてにおいを上書きする","縄張り意識はオスに顕著に表れることが多い","あちこち身体をこすりつけて自分の縄張りを主張する"],"answer":1,"explanation":"猫は狩猟をして生活していた名残があり縄張り意識が強い動物です。そのため室内猫にも縄張り意識があります。","category":"猫の行動・習性"},
+{"id":52,"question":"猫の去勢、不妊手術の説明で間違っているのはどれか？","choices":["去勢、不妊手術を受けられる目安は生後8カ月以上、体重2キロ以上","手術することで発情期の鳴き声やスプレーなどの行動を抑えられる","手術することで生殖器官に関わる特定の病気予防になる","手術後は消費カロリーが減少し肥満になりやすい傾向がある"],"answer":1,"explanation":"去勢・不妊手術を受けられる目安は生後6カ月以上、体重2キロ以上です。","category":"猫の暮らし・ケア"},
+{"id":53,"question":"ユリ、ポインセチア、シクラメンのうち、猫が食べると中毒を引き起こしやすい植物はどれか？","choices":["3種類すべて","ユリとポインセチア","ユリとシクラメン","ポインセチアとシクラメン"],"answer":1,"explanation":"ユリ、ポインセチア、シクラメンは、猫に中毒を引き起こしやすいので、置かないようにしましょう。","category":"猫の暮らし・ケア"},
+{"id":54,"question":"猫のブラッシング効果について間違っているのはどれか？","choices":["被毛を美しく保つ","便秘・肥満の防止","皮膚病・脱毛症などの早期発見","毛球症の予防"],"answer":2,"explanation":"猫のブラッシングには抜け毛を取る、毛並みを整える、血行を良くするほか体調チェックなど様々な効果がありますが、便秘・肥満の防止効果はありません。","category":"猫の暮らし・ケア"},
+{"id":55,"question":"老猫の暮らしで正しい配慮はどれか？","choices":["運動不足にならないように若い頃より遊ぶ時間を増やす","ブラッシングなどはストレスになるのでしない","高い所へ登るための踏み台を増やす","フードを野菜中心の手作り食に切り替える"],"answer":3,"explanation":"老猫は体力も落ちて段差の上り下りが難しくなるので、高い所へ登るための踏み台を増やして負担を減らしましょう。","category":"猫の暮らし・ケア"},
+{"id":56,"question":"猫がしっぽを後ろ足で挟んで隠す行為の説明で正しいのはどれか？","choices":["相手に対しての恐怖や降参のサイン","トイレに行きたいサイン","体調不良のサイン","相手を威嚇しているサイン"],"answer":1,"explanation":"しっぽを後ろ足で挟んで隠す行為は、萎縮して恐怖や降参、服従といった気持ちであることを示しています。","category":"猫の行動・習性"},
+{"id":57,"question":"猫のトイレ以外での粗相（そそう）について間違っているのはどれか？","choices":["環境の変化などでのストレス","泌尿器や腎臓に病気がある","トイレの砂や置き場所に対する不満","親猫による子猫時代のトイレトレーニングの失敗"],"answer":4,"explanation":"猫にトイレトレーニングをするのは飼い主です。親猫は教えません。","category":"猫の暮らし・ケア"},
+{"id":58,"question":"猫との引っ越しの注意点で間違っているのはどれか？","choices":["キャリーケースに入れて安全な場所へ避難させる","新居では使い慣れたベッドやトイレを設置する","新居に慣れるために隠れる場所など作らない","慣れるまでの数日は体調の変化がないかこまめに監視する"],"answer":3,"explanation":"猫は引っ越しなど環境が変化するとストレスを感じやすい動物です。新居に慣れるまで、隠れる場所などを確保してあげましょう。","category":"猫の暮らし・ケア"},
+{"id":59,"question":"成猫から飼い始めた時の心構えで正しいのはどれか？","choices":["猫がしてほしくない行動をしたら体罰でしつける","環境に慣れるまで静かに見守る","先住猫がいる場合はすぐに仲良くなれるので、猫同士突き合わせてあいさつさせる","早く慣れさせるために無理矢理抱っこする"],"answer":2,"explanation":"成猫から飼い始めた場合は新しい環境に慣れるまで時間がかかります。飼い主は猫にとって快適な環境を作り、慣れるまで静かに見守りましょう。","category":"猫の暮らし・ケア"},
+{"id":60,"question":"猫がひなたぼっこする理由で間違っているのはどれか？","choices":["体温維持のため","リラックスするため","ビタミンDを体内で生成するため","皮膚や被毛を乾燥させるため"],"answer":3,"explanation":"かつては紫外線を浴びてビタミンDを生成しているという説がありましたが、近年の研究で否定されています。","category":"猫の行動・習性"},
+{"id":61,"question":"猫の歯の説明で正しいのはどれか？","choices":["虫歯になりやすい","虫歯になりにくい","歯周病になりにくい","猫に歯磨きは必要ない"],"answer":2,"explanation":"猫は虫歯になりにくいですが、歯垢や歯石が溜まって歯周病になる猫は多いと言われています。","category":"猫の生態・身体"},
+{"id":62,"question":"俗にいう「ニャンモナイト」とは何を指してそう呼ばれているのか？","choices":["猫の深夜の運動会","猫の深夜の集会","猫の毛の模様","猫の寝姿"],"answer":4,"explanation":"ニャンモナイトとは、猫が丸くなって寝ていて、まるでアンモナイトのように見える姿のことです。","category":"猫の行動・習性"},
+{"id":63,"question":"猫の肥満防止で間違っているのはどれか？","choices":["フードは猫の年齢、体重に合わせた量をあたえる","猫が可愛いので欲しがるたびにおやつをあたえる","食事の回数を減らして量を減らす","フードは猫の運動量に合わせた量をあたえる"],"answer":2,"explanation":"猫が可愛いので欲しがるたびにおやつをあたえると肥満を増進させてしまいます。","category":"猫の暮らし・ケア"},
+{"id":64,"question":"猫が獲物やおもちゃを仕留める時の動作で間違っているのはどれか？","choices":["腹ばいになって頭を低くする","お尻やしっぽを振ってタイミングを計る","後足で立ち、前足はグーパーを繰り返す","両足で踏み切り一気に距離を詰め、爪や歯を使って仕留める"],"answer":3,"explanation":"猫が後足で立ち、前足はグーパーを繰り返す動作は、リラックスしている状態です。","category":"猫の行動・習性"},
+{"id":65,"question":"しっぽや身体を前足に巻きつけて座っている様子で正しいのはどれか？","choices":["喜び","求愛","リラックス","イライラ"],"answer":3,"explanation":"猫がしっぽを身体や前足に巻きつけてゆったり座っている様子は、リラックスしている状態です。","category":"猫の行動・習性"},
+{"id":66,"question":"飼い猫の祖先といわれているはどれか？","choices":["イリオモテヤマネコ","リビアヤマネコ","ベンガルヤマネコ","マヌルネコ"],"answer":2,"explanation":"イエネコの直系の祖先は、約13万年前に誕生したリビアヤマネコと言われています。","category":"猫の歴史・品種"},
+{"id":67,"question":"中世ヨーロッパで悪魔の使いといわれ迫害された猫の名誉が回復した理由はどれか？","choices":["疫病をもたらすネズミ駆除が評価されたから","猫型のお守りがはやったから","王様が猫を溺愛したから","古代エジプトブームが起こったから"],"answer":1,"explanation":"1347年から1351年にかけてヨーロッパを襲った黒死病のパンデミック後、ペスト菌を媒介するネズミを駆除する能力が高く評価されるようになりました。","category":"猫の歴史・品種"},
+{"id":68,"question":"猫品種「スフィンクス」の最大の特徴はどれか？","choices":["しっぽがあらいぐまのように太い","足が短い","耳が外向きにカールしている","無毛に近い"],"answer":4,"explanation":"スフィンクスは被毛が生えていない無毛種で、シワシワの皮膚が特徴的な猫種です。","category":"猫の歴史・品種"},
+{"id":69,"question":"猫の被毛の色の違いは何で決まるか？","choices":["気温と湿度","遺伝子","食べ物","解明されていない"],"answer":2,"explanation":"猫の被毛の色の違いは遺伝子で決まります。","category":"猫の歴史・品種"},
+{"id":70,"question":"三毛猫が持っている被毛の色素で間違っているのはどれか？","choices":["白","茶","灰色","黒"],"answer":3,"explanation":"三毛猫は白、黒、茶の3色の毛をもつ猫のことを言います。英語ではキャリコと呼びます。","category":"猫の歴史・品種"},
+{"id":71,"question":"猫種「ロシアンブルー」という名前のブルーの由来で正しいのはどれか？","choices":["瞳の色","被毛の色","ロシアンブルーを生み出したブリーダーの名前","ロシア北部の地名"],"answer":2,"explanation":"ロシアンブルーは、ロシア北部に自然発生したブルーの被毛が祖先とされています。","category":"猫の歴史・品種"},
+{"id":72,"question":"日本最古のイエネコの骨が出土した県はどれか？","choices":["東京都","静岡県","香川県","長崎県"],"answer":4,"explanation":"2011年に長崎県のカラカミ遺跡から弥生時代後期（紀元1〜3世紀）の成熟した猫の前足が発見されました。","category":"猫の歴史・品種"},
+{"id":73,"question":"19世紀に多くのイエネコの品種が誕生したといわれる地域はどこか？","choices":["エジプト","北米","イギリス諸島","北欧諸国"],"answer":3,"explanation":"1871年にイギリスで世界初のキャットショーが開催されました。このことを契機にイギリスで多くの猫種が誕生することになります。","category":"猫の歴史・品種"},
+{"id":74,"question":"足先の被毛の色がまるで靴下を履いているように見える「靴下猫」の説明で正しいのはどれか？","choices":["靴下はほとんど黒色","靴下はほとんど白色","靴下はほとんどシマシマ","靴下の色や柄は決まっていない"],"answer":2,"explanation":"靴下猫の靴下は白色と決まっています。紫外線から身体を守るため色素は脊椎辺りから発生して下に降りるためです。","category":"猫の歴史・品種"},
+{"id":75,"question":"日本に住んでいる猫で一番多い被毛はどれか？","choices":["縞柄","白黒","白色","三毛柄"],"answer":1,"explanation":"縞柄は遺伝子が強く日本猫に多く見られます。","category":"猫の歴史・品種"},
+{"id":76,"question":"犬のダックスフンドやコーギーのような短足の猫種はどれか？","choices":["ラグドール","ラガマフィン","マンチカン","オシキャット"],"answer":3,"explanation":"マンチカンという名前は英語のマンチキンに由来し、子どもや小さいという意味があります。短足が特徴の猫種です。","category":"猫の歴史・品種"},
+{"id":77,"question":"黒色や茶色の毛がまだら模様になっている猫の呼び名でないものはどれか？","choices":["玉虫猫","サビ猫","マーブル猫","べっ甲猫"],"answer":1,"explanation":"まだら模様になっている猫は、サビ猫、マーブル猫、べっ甲猫と呼ばれています。","category":"猫の歴史・品種"},
+{"id":78,"question":"猫の歴史で間違っているのはどれか？","choices":["飼育例が確認できた最古の場所はサルデーニャ島","イスラム教徒は猫好きが多い","エジプトでは猫もミイラとして埋葬された","オーストラリア大陸に渡ったのは400年前"],"answer":1,"explanation":"猫の飼育例が確認された最古の場所は、地中海に浮かぶキプロス島です。約9500年前の遺跡から様々な装飾品と共に猫の骨が出土されました。","category":"猫の歴史・品種"},
+{"id":79,"question":"シャム猫の色柄の特徴といえばどれか？","choices":["うずまき模様","しま模様","多色模様","ポイント模様"],"answer":4,"explanation":"シャム柄の特徴は、顔や耳、四肢の先、しっぽに色がついていることからポイント模様と呼ばれます。","category":"猫の歴史・品種"},
+{"id":80,"question":"犬と猫について正しいのはどれか？","choices":["犬の祖先は猫だった","もともとは同じ種から分かれた","犬と猫を一緒に飼っていると食事はドッグフードを共有できる","人間に飼われるようになったのは犬より猫の方が早い"],"answer":2,"explanation":"哺乳動物の起源は約6500万年前に誕生したミアキスと言われています。ネコ、イヌ、クマ、アザラシなどの哺乳動物の共通の祖先になります。","category":"猫の歴史・品種"},
+{"id":81,"question":"夏目漱石の猫小説といえばどれか？","choices":["吾輩は猫が好き","吾輩は猫である","吾輩も猫である","吾輩は猫になりたい"],"answer":2,"explanation":"『吾輩は猫である』は夏目漱石の長編小説です。1905年（明治38年）1月、俳句雑誌のホトトギスにて発表されました。","category":"猫の文化・法律"},
+{"id":82,"question":"絵本『100万回生きたねこ』の作者の名前はどれか？","choices":["大島弓子","佐野洋子","角田光代","須藤真澄"],"answer":2,"explanation":"『100万回生きたねこ』は1977年に出版された佐野洋子の絵本です。輪廻転生を繰り返している一匹の猫が運命の相手と出会い愛や悲しみを知っていく哲学的な作品です。","category":"猫の文化・法律"},
+{"id":83,"question":"映画『ティファニーで朝食を』でホリー（オードリーヘップバーン）が飼っていた猫はどれか？","choices":["シャム猫","三毛猫","長毛の白猫","茶色のトラ猫"],"answer":4,"explanation":"名前を持たないホリー（オードリーヘップバーン）の飼い猫を演じていたのは、茶トラのベテラン俳優猫です。","category":"猫の文化・法律"},
+{"id":84,"question":"漫画『夜回り猫』の主人公の猫の名前はどれか？","choices":["遠藤平蔵","竹中平蔵","長谷川平蔵","原田平蔵"],"answer":1,"explanation":"深谷かほるのTwitterから生まれた8コマ漫画『夜廻り猫』の主人公は、涙の匂いをたどって心に寄り添うためにやってくる遠藤平蔵です。","category":"猫の文化・法律"},
+{"id":85,"question":"江戸時代末期に猫を用いた絵で人気だった浮世絵師の名前はどれか？","choices":["歌川国吉","歌川国義","歌川国芳","歌川国立"],"answer":3,"explanation":"歌川国芳が「猫の曲鞠」を描いたことが大当たりし、江戸中で「猫絵ブーム」が巻き起こりました。","category":"猫の文化・法律"},
+{"id":86,"question":"主人公である非情なマフィアのボスが、膝に猫を乗せて撫でている映画のタイトルはどれか？","choices":["レザボア・ドックス","アンタッチャブル","ワンス・アポン・ア・タイム・イン・アメリカ","ゴッドファーザー"],"answer":4,"explanation":"映画『ゴッドファーザー』のコルレオーネ（マーロン・ブランド）が膝に猫を乗せ撫でまわすシーンが有名です。出演した猫は撮影当日たまたま現場にいた野良猫だそうです。","category":"猫の文化・法律"},
+{"id":87,"question":"ほしよりこ作の猫漫画の題名はどれか？","choices":["あしたの猫町さん","きょうの猫村さん","あしたの猫村さん","きょうの猫町さん"],"answer":2,"explanation":"漫画『きょうの猫村さん』はわけあって家政婦になったネコが主人公。シリーズ累計320万部の大人気コミックです。","category":"猫の文化・法律"},
+{"id":88,"question":"写真集『愛しのチロ』の著者はだれか？","choices":["岩合光昭","町田康","荒木経惟","畑正憲"],"answer":3,"explanation":"写真集『愛しのチロ』は写真家の荒木経惟（あらきのぶよし）の飼い猫チロを撮った写真集で、1990年2月に平凡社から刊行されました。","category":"猫の文化・法律"},
+{"id":89,"question":"福井県越前市にある通称「ねこ寺」の名称はどれか？","choices":["豪徳寺","称念寺","雲林寺","御誕生寺"],"answer":4,"explanation":"福井県越前市にある曹洞宗の禅寺「御誕生寺（ごたんじょうじ）」は、長年行き場のない猫を保護し境内で飼育していることから通称「猫寺」と呼ばれています。","category":"猫の文化・法律"},
+{"id":90,"question":"上野そら（文）・くまくら珠美（絵）の絵本の題名『わたしの〇〇〇』の、〇〇〇に入る言葉はどれか？","choices":["どれい","げぼく","しもべ","てさき"],"answer":2,"explanation":"絵本『わたしのげぼく』は、かしこいネコ「わたし」と「げぼく」との暮らしを描いた感動絵本です。","category":"猫の文化・法律"},
+{"id":91,"question":"ねこまき作の漫画『まめねこ』に出てくる2匹の子猫の名前はどれか？","choices":["ぽんずとすだち","ぐりとぐら","あずきとだいず","きなことあんこ"],"answer":3,"explanation":"漫画『まめねこ』の主人公は、姉御肌の「あずき（♀）」と食いしん坊でおっとりさんの「だいず（♂）」の2匹のチビねこです。","category":"猫の文化・法律"},
+{"id":92,"question":"老人と愛猫が旅をする映画『ハリーとトント』の老人の元の職業はどれか？","choices":["大学教授","音楽家","画家","神父"],"answer":1,"explanation":"映画『ハリーとトント』はニューヨークからシカゴへ元大学教授と茶トラのトントが旅をするロードムービーです。ハリーを演じたアート・カーニーはアカデミー主演男優賞を獲得しました。","category":"猫の文化・法律"},
+{"id":93,"question":"「動物の愛護及び管理に関する法律」の通称はどれか？","choices":["動物愛護法","動物管理愛護法","動物愛護管理法","動物愛護団体法"],"answer":3,"explanation":"動物愛護管理法は通称で、正式名称は「動物の愛護及び管理に関する法律」であり、主には動物の虐待などの防止について規定された法律です。","category":"猫の文化・法律"},
+{"id":94,"question":"猫に対する悪質な虐待を発見した時、通報先で好ましいのはどこか？","choices":["自治体の保健所","地域の保護団体","近くの動物病院","警察"],"answer":4,"explanation":"動物に対して悪質な虐待を発見した場合は警察に通報するのがよいでしょう。警察はとりあえず立ち入ることができますので抑止力になります。","category":"猫の文化・法律"},
+{"id":95,"question":"飼い猫に飼い主の財産を相続させるにはどうすればできるのか？","choices":["遺言書に明記すればできる","負担付遺贈を作成すればできる","公正証書遺言を作成すればできる","飼い猫が財産を相続することはできない"],"answer":4,"explanation":"ペットは民法上「物」とみなされるため、猫が遺産を相続することはできません。信頼できる第三者に猫の「所有権」を引き継いで世話をしてもらえるようにする必要があります。","category":"猫の文化・法律"},
+{"id":96,"question":"離婚後の猫の飼育権で正しいのはどれか？","choices":["猫は生き物なので共有財産ではない","どちらか一方が結婚する前から飼っていた猫は、財産分与の対象になる","猫は財産分与の対象になる","相手は猫の養育費を請求できる"],"answer":3,"explanation":"離婚に伴う財産分与において、ペットは民法上「物」とみなされるため共有財産として財産分与の対象になります。","category":"猫の文化・法律"},
+{"id":97,"question":"ペット不可の賃貸住宅について間違っているのはどれか？","choices":["違反して猫を飼育し建物を損傷した場合は損害賠償を求められる","違反して猫を飼育した場合は賃貸借契約は解除され退去を求められる","短期間の猫の保護の場合は違反とみなされない","通常より高めの家賃を払っていれば猫を飼育しても許される"],"answer":3,"explanation":"一時的に猫を保護する場合も違反しているとみなされます。","category":"猫の文化・法律"},
+{"id":98,"question":"保護した猫を一時的に預かるボランティアを通称「預かりボランティア」や「〇〇〇ボランティア」と呼ぶが、〇〇〇にあてはまるのはどれか？","choices":["キトン","ミルク","猫ママ","乳母"],"answer":2,"explanation":"ミルクボランティアとは預かった子猫が生後2〜3か月程度まで成長したらセンターにお返しする取り組みです。これによって安楽死せざるを得なかった子猫を減らすことができます。","category":"猫の文化・法律"},
+{"id":99,"question":"保護した猫の譲渡を目的とした猫カフェを何と呼ぶか？","choices":["保護猫カフェ","トライアルカフェ","フレンドリーカフェ","シェルターカフェ"],"answer":1,"explanation":"保護猫カフェとは、飼い主が手放したり保健所から引き取られたりした猫と人が触れ合う機会を提供し、飼育を希望する人に猫を譲渡している猫カフェです。","category":"猫の文化・法律"},
+{"id":100,"question":"高齢者でも里親になれる「永年預かり制度」を行っている団体はどれか？","choices":["キャッツイントーキョー","ラブアンドゴー","ツキネコカフェ","ねこ蔵ホステル"],"answer":3,"explanation":"ツキネコカフェは北海道の札幌を中心に活動するNPO法人で、最後まで猫と暮らしたい高齢者でも里親になれる永年預かり制度を行っています。","category":"猫の文化・法律"}
+];
+
+const CATEGORIES = ["猫の生態・身体","猫の行動・習性","猫の暮らし・ケア","猫の歴史・品種","猫の文化・法律"];
+const CAT_ICONS = {"猫の生態・身体":"🧬","猫の行動・習性":"🐾","猫の暮らし・ケア":"🏠","猫の歴史・品種":"📜","猫の文化・法律":"📚"};
+
+// ── State ──
+let quizQuestions = [];
+let currentIndex = 0;
+let answers = {}; // {index: selectedChoice (1-indexed)}
+let mode = 'all'; // 'all' | 'category' | 'review'
+
+// ── Shuffle ──
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ── LocalStorage ──
+function getWrongIds() {
+  try { return JSON.parse(localStorage.getItem('neko_wrong') || '[]'); } catch { return []; }
+}
+function saveWrongIds(ids) {
+  localStorage.setItem('neko_wrong', JSON.stringify([...new Set(ids)]));
+}
+function getLastScore() {
+  try { return JSON.parse(localStorage.getItem('neko_last_score')); } catch { return null; }
+}
+function saveLastScore(total, correct) {
+  localStorage.setItem('neko_last_score', JSON.stringify({ total, correct }));
+}
+
+// ── Screen Management ──
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  if (name === 'top') updateTopScreen();
+}
+
+function updateTopScreen() {
+  const wrongIds = getWrongIds();
+  const btnReview = document.getElementById('btn-review');
+  const reviewCount = document.getElementById('review-count');
+  if (wrongIds.length > 0) {
+    btnReview.disabled = false;
+    reviewCount.textContent = wrongIds.length + '問の間違い記録あり';
+  } else {
+    btnReview.disabled = true;
+    reviewCount.textContent = '間違い記録なし';
+  }
+  const last = getLastScore();
+  const el = document.getElementById('last-score');
+  if (last) {
+    const rate = Math.round(last.correct / last.total * 100);
+    el.innerHTML = '前回の成績: <strong>' + last.correct + ' / ' + last.total + '</strong> （正答率 ' + rate + '%）';
+  } else {
+    el.textContent = '';
+  }
+}
+
+// ── Category Select ──
+function showCategorySelect() {
+  const grid = document.getElementById('cat-grid');
+  grid.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const count = DB.filter(q => q.category === cat).length;
+    const btn = document.createElement('button');
+    btn.className = 'cat-btn';
+    btn.innerHTML = (CAT_ICONS[cat] || '') + ' ' + cat + '<span class="count">（' + count + '問）</span>';
+    btn.onclick = () => startQuiz('category', cat);
+    grid.appendChild(btn);
+  });
+  showScreen('category');
+}
+
+// ── Start Quiz ──
+function startQuiz(m, cat) {
+  mode = m;
+  answers = {};
+  currentIndex = 0;
+  if (m === 'all') {
+    quizQuestions = shuffle(DB);
+  } else if (m === 'category') {
+    quizQuestions = shuffle(DB.filter(q => q.category === cat));
+  } else if (m === 'review') {
+    const wrongIds = getWrongIds();
+    quizQuestions = shuffle(DB.filter(q => wrongIds.includes(q.id)));
+    if (quizQuestions.length === 0) { showScreen('top'); return; }
+  }
+  showScreen('quiz');
+  renderQuiz();
+}
+
+// ── Render Quiz ──
+function renderQuiz() {
+  const q = quizQuestions[currentIndex];
+  const total = quizQuestions.length;
+  const answered = answers[currentIndex] !== undefined;
+
+  // Progress
+  document.getElementById('progress-bar').style.width = ((currentIndex + 1) / total * 100) + '%';
+  document.getElementById('progress-text').textContent = (currentIndex + 1) + ' / ' + total;
+
+  // Meta
+  document.getElementById('quiz-num').textContent = 'Q.' + (currentIndex + 1);
+  document.getElementById('quiz-cat').textContent = q.category;
+
+  // Question
+  document.getElementById('quiz-question').textContent = q.question;
+
+  // Choices
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  q.choices.forEach((c, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    const choiceNum = i + 1;
+    let extra = '';
+    if (answered) {
+      btn.disabled = true;
+      if (choiceNum === q.answer && choiceNum === answers[currentIndex]) {
+        btn.classList.add('selected-correct');
+        extra = '<span class="result-icon" style="color:var(--correct)">&#10004;</span>';
+      } else if (choiceNum === answers[currentIndex]) {
+        btn.classList.add('selected-wrong');
+        extra = '<span class="result-icon" style="color:var(--wrong)">&#10008;</span>';
+      } else if (choiceNum === q.answer) {
+        btn.classList.add('show-correct');
+        extra = '<span class="result-icon" style="color:var(--correct)">&#10004;</span>';
+      }
+    }
+    btn.innerHTML = '<span class="num">' + choiceNum + '.</span><span style="flex:1">' + c + '</span>' + extra;
+    if (!answered) btn.onclick = () => selectAnswer(choiceNum);
+    choicesEl.appendChild(btn);
+  });
+
+  // Explanation
+  const explEl = document.getElementById('explanation');
+  const explText = document.getElementById('explanation-text');
+  if (answered) {
+    explEl.style.display = 'block';
+    explText.textContent = q.explanation;
+  } else {
+    explEl.style.display = 'none';
+  }
+
+  // Nav
+  document.getElementById('btn-prev').disabled = currentIndex === 0;
+  const allAnswered = Object.keys(answers).length === total;
+  const isLast = currentIndex === total - 1;
+  document.getElementById('btn-next').style.display = isLast && allAnswered ? 'none' : '';
+  document.getElementById('btn-next').disabled = isLast;
+  document.getElementById('btn-finish').style.display = allAnswered ? '' : 'none';
+}
+
+// ── Select Answer ──
+function selectAnswer(choice) {
+  answers[currentIndex] = choice;
+  const q = quizQuestions[currentIndex];
+
+  // Save wrong
+  if (choice !== q.answer) {
+    const wrongIds = getWrongIds();
+    wrongIds.push(q.id);
+    saveWrongIds(wrongIds);
+  } else {
+    // Remove from wrong if answered correctly
+    const wrongIds = getWrongIds().filter(id => id !== q.id);
+    saveWrongIds(wrongIds);
+  }
+
+  renderQuiz();
+}
+
+// ── Navigate ──
+function navigate(dir) {
+  const next = currentIndex + dir;
+  if (next >= 0 && next < quizQuestions.length) {
+    currentIndex = next;
+    renderQuiz();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+// ── Finish ──
+function finishQuiz() {
+  const total = quizQuestions.length;
+  let correct = 0;
+  const catStats = {};
+  CATEGORIES.forEach(c => { catStats[c] = { total: 0, correct: 0 }; });
+
+  for (let i = 0; i < total; i++) {
+    const q = quizQuestions[i];
+    if (!catStats[q.category]) catStats[q.category] = { total: 0, correct: 0 };
+    catStats[q.category].total++;
+    if (answers[i] === q.answer) {
+      correct++;
+      catStats[q.category].correct++;
+    }
+  }
+
+  saveLastScore(total, correct);
+
+  // Render
+  const rate = Math.round(correct / total * 100);
+  document.getElementById('result-score').innerHTML = correct + ' <span>/ ' + total + '</span>';
+  document.getElementById('result-rate').textContent = '正答率 ' + rate + '%';
+
+  const catsEl = document.getElementById('result-cats');
+  catsEl.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const s = catStats[cat];
+    if (!s || s.total === 0) return;
+    const pct = Math.round(s.correct / s.total * 100);
+    const color = pct >= 80 ? 'var(--correct)' : pct >= 50 ? 'var(--accent)' : 'var(--wrong)';
+    const row = document.createElement('div');
+    row.className = 'result-cat-row';
+    row.innerHTML =
+      '<span class="result-cat-name">' + (CAT_ICONS[cat] || '') + ' ' + cat + '</span>' +
+      '<div class="result-cat-bar-wrap"><div class="result-cat-bar" style="width:' + pct + '%;background:' + color + '"></div></div>' +
+      '<span class="result-cat-score">' + s.correct + '/' + s.total + '</span>';
+    catsEl.appendChild(row);
+  });
+
+  // Review button
+  const wrongIds = getWrongIds();
+  const btnRev = document.getElementById('btn-result-review');
+  if (wrongIds.length > 0) {
+    btnRev.disabled = false;
+    btnRev.textContent = '間違えた問題を復習（' + wrongIds.length + '問）';
+  } else {
+    btnRev.disabled = true;
+    btnRev.textContent = '間違えた問題なし';
+  }
+
+  showScreen('result');
+}
+
+// ── Keyboard shortcuts ──
+document.addEventListener('keydown', e => {
+  const quizScreen = document.getElementById('screen-quiz');
+  if (!quizScreen.classList.contains('active')) return;
+  if (answers[currentIndex] !== undefined) {
+    if (e.key === 'ArrowRight' || e.key === 'Enter') navigate(1);
+    else if (e.key === 'ArrowLeft') navigate(-1);
+    return;
+  }
+  if (['1','2','3','4'].includes(e.key)) {
+    selectAnswer(parseInt(e.key));
+  } else if (e.key === 'ArrowLeft') {
+    navigate(-1);
+  }
+});
+
+// ── Init ──
+updateTopScreen();
+</script>
+</body>
+</html>
